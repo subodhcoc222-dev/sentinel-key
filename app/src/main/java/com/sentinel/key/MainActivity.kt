@@ -20,7 +20,6 @@ import com.sentinel.key.security.SystemGuard
 import com.sentinel.key.ui.MainViewModel
 import com.sentinel.key.ui.VaultSlot
 import com.sentinel.key.ui.dialogs.BreakGlassDialog
-import com.sentinel.key.ui.dialogs.CloudVaultDialog
 import com.sentinel.key.ui.dialogs.DestructiveConfirmDialog
 import com.sentinel.key.ui.dialogs.ManualProvisionDialog
 import com.sentinel.key.ui.dialogs.SettingsDialog
@@ -46,12 +45,10 @@ class MainActivity : FragmentActivity() {
     private var hasCameraPermission by mutableStateOf(false)
     private var biometricError by mutableStateOf<String?>(null)
 
-    // Active screens & dialogs
     private var activeQrSlot by mutableStateOf<VaultSlot?>(null)
     private var manualProvisionSlot by mutableStateOf<VaultSlot?>(null)
     private var pendingProtectedAction by mutableStateOf<PendingProtectedAction?>(null)
     private var showBreakGlassDialog by mutableStateOf(false)
-    private var showCloudDialog by mutableStateOf(false)
     private var showSettingsDialog by mutableStateOf(false)
 
     private val blePermissionLauncher = registerForActivityResult(
@@ -120,10 +117,6 @@ class MainActivity : FragmentActivity() {
                 SentinelHudScreen(
                     uiState = uiState,
                     onOpenDateTimeSettings = { openSystemSettings(Settings.ACTION_DATE_SETTINGS) },
-                    onOpenCloudVault = {
-                        viewModel.clearCloudFeedback()
-                        showCloudDialog = true
-                    },
                     onOpenSettings = { showSettingsDialog = true },
                     onRequestProvisionQr = { slot, requiresOverwriteGuard ->
                         if (requiresOverwriteGuard) {
@@ -155,7 +148,6 @@ class MainActivity : FragmentActivity() {
                     onClearStatusMessage = { viewModel.clearStatusMessage() }
                 )
 
-                // Manual Base32 / otpauth:// URI Provisioning Dialog
                 val manualSlot = manualProvisionSlot
                 if (manualSlot != null) {
                     ManualProvisionDialog(
@@ -169,7 +161,6 @@ class MainActivity : FragmentActivity() {
                     )
                 }
 
-                // Overwrite / Delete Guard ("CONFIRM REPLACE" + Biometric)
                 val protectedAction = pendingProtectedAction
                 if (protectedAction != null) {
                     val slotLabel = when (protectedAction.slot) {
@@ -202,7 +193,6 @@ class MainActivity : FragmentActivity() {
                     )
                 }
 
-                // 24-Hour Break-Glass Emergency Dialog (Card 2)
                 if (showBreakGlassDialog) {
                     BreakGlassDialog(
                         status = uiState.breakGlassStatus,
@@ -212,30 +202,10 @@ class MainActivity : FragmentActivity() {
                     )
                 }
 
-                // Zero-Knowledge Cloud Backup / Restore Dialog
-                if (showCloudDialog) {
-                    CloudVaultDialog(
-                        uiState = uiState,
-                        onSignInGoogle = { viewModel.signInCloud(this@MainActivity) },
-                        onSignOutGoogle = { viewModel.signOutCloud() },
-                        onBackup = { passphrase -> viewModel.backupToCloud(passphrase) },
-                        onRestore = { passphrase -> viewModel.restoreFromCloud(passphrase) },
-                        onDismiss = {
-                            viewModel.clearCloudFeedback()
-                            showCloudDialog = false
-                        }
-                    )
-                }
-
-                // Security Parameters Settings Dialog
                 if (showSettingsDialog) {
                     SettingsDialog(
                         uiState = uiState,
                         onToggleBiometric = { enabled -> viewModel.setBiometricEnabled(enabled) },
-                        onOpenCloudVault = {
-                            viewModel.clearCloudFeedback()
-                            showCloudDialog = true
-                        },
                         onDismiss = { showSettingsDialog = false }
                     )
                 }
