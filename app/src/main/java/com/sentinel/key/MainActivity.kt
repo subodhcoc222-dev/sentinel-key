@@ -2,6 +2,7 @@ package com.sentinel.key
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
@@ -10,9 +11,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,12 +47,20 @@ class MainActivity : FragmentActivity() {
 
     private var hasCameraPermission by mutableStateOf(false)
     private var biometricError by mutableStateOf<String?>(null)
+    private var hasRequestedStartupPermissions = false
 
     private var activeQrSlot by mutableStateOf<VaultSlot?>(null)
     private var manualProvisionSlot by mutableStateOf<VaultSlot?>(null)
     private var pendingProtectedAction by mutableStateOf<PendingProtectedAction?>(null)
     private var showBreakGlassDialog by mutableStateOf(false)
     private var showSettingsDialog by mutableStateOf(false)
+
+    private val startupPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        hasCameraPermission = SystemGuard.hasCameraPermission(this)
+        viewModel.refreshBleStatus()
+    }
 
     private val blePermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -89,6 +100,14 @@ class MainActivity : FragmentActivity() {
                         onRequestBiometric = { promptEntryUnlock() }
                     )
                     return@SentinelKeyTheme
+                }
+
+                // Request Bluetooth + Camera permissions upfront once unlocked
+                LaunchedEffect(Unit) {
+                    if (!hasRequestedStartupPermissions) {
+                        hasRequestedStartupPermissions = true
+                        requestMissingStartupPermissions()
+                    }
                 }
 
                 val qrSlot = activeQrSlot
@@ -222,6 +241,17 @@ class MainActivity : FragmentActivity() {
     override fun onPause() {
         super.onPause()
         viewModel.onAppPause()
+    }
+
+    private fun requestMissingStartupPermissions() {
+        val needed = (SystemGuard.requiredBlePermissions().toList() + Manifest.permission.CAMERA)
+            .distinct()
+            .filter { perm ->
+                ContextCompat.checkSelfPermission(this, perm) != PackageManager.PERMISSION_GRANTED
+            }
+        if (needed.isNotEmpty()) {
+            startupPermissionLauncher.launch(needed.toTypedArray())
+        }
     }
 
     private fun openQrScanner(slot: VaultSlot) {
