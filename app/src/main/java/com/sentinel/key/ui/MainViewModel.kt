@@ -1,7 +1,6 @@
 package com.sentinel.key.ui
 
 import android.app.Application
-import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sentinel.key.crypto.LocalVaultStore
@@ -10,7 +9,6 @@ import com.sentinel.key.proximity.BleProximityState
 import com.sentinel.key.proximity.Esp32ProximityChecker
 import com.sentinel.key.proximity.Esp32Status
 import com.sentinel.key.proximity.WakeLockBleScanner
-import com.sentinel.key.security.FirebaseVaultSync
 import com.sentinel.key.security.SystemGuard
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -56,14 +54,6 @@ data class SentinelUiState(
     val breakGlassStatus: BreakGlassStatus = BreakGlassStatus.Idle,
     val wakeLockCode: String? = null,
 
-    // Zero-Knowledge Cloud Backup
-    val isCloudConfigured: Boolean = false,
-    val cloudEmail: String? = null,
-    val lastCloudSyncAtMs: Long = 0L,
-    val cloudBusy: Boolean = false,
-    val cloudMessage: String? = null,
-    val cloudError: String? = null,
-
     // Transient HUD status notice
     val statusMessage: String? = null
 )
@@ -72,7 +62,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
     private val vaultStore = LocalVaultStore(appContext)
-    private val cloudSync = FirebaseVaultSync(appContext)
     private val esp32Checker = Esp32ProximityChecker()
     private val bleScanner = WakeLockBleScanner(appContext)
 
@@ -111,10 +100,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 isAppUnlocked = if (current.isAppUnlocked) true else shouldStartUnlocked,
                 autoTimeEnabled = autoTime,
                 hasSentinelSecret = !sentinelSecret.isNullOrBlank(),
-                hasWakeLockSecret = !wakeLockSecret.isNullOrBlank(),
-                isCloudConfigured = cloudSync.isCloudConfigured(),
-                cloudEmail = cloudSync.currentUserEmail(),
-                lastCloudSyncAtMs = snapshot.lastCloudSyncAtMs
+                hasWakeLockSecret = !wakeLockSecret.isNullOrBlank()
             )
         }
         recomputeDynamicState(forceAutoTimeCheck = true)
@@ -416,114 +402,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(statusMessage = "24-hour Break-Glass countdown cancelled.")
         }
         recomputeDynamicState(forceAutoTimeCheck = false)
-    }
-
-    // --- Zero-Knowledge E2EE Cloud Backup / Restore ---
-
-    fun signInCloud(activityContext: Context) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(cloudBusy = true, cloudError = null, cloudMessage = null) }
-            val result = cloudSync.signInWithGoogle(activityContext)
-            result.fold(
-                onSuccess = { email ->
-                    _uiState.update {
-                        it.copy(
-                            cloudBusy = false,
-                            cloudEmail = email,
-                            cloudMessage = "Signed in as $email"
-                        )
-                    }
-                },
-                onFailure = { err ->
-                    _uiState.update {
-                        it.copy(
-                            cloudBusy = false,
-                            cloudError = err.message ?: "Google Sign-In failed."
-                        )
-                    }
-                }
-            )
-        }
-    }
-
-    fun signOutCloud() {
-        cloudSync.signOut()
-        _uiState.update {
-            it.copy(
-                cloudEmail = null,
-                cloudMessage = "Signed out of Google Cloud Vault.",
-                cloudError = null
-            )
-        }
-    }
-
-    fun backupToCloud(passphrase: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(cloudBusy = true, cloudError = null, cloudMessage = null) }
-            val result = cloudSync.uploadEncryptedBackup(
-                sentinelSecret = sentinelSecret,
-                wakeLockSecret = wakeLockSecret,
-                passphrase = passphrase
-            )
-            result.fold(
-                onSuccess = { syncedAt ->
-                    vaultStore.setLastCloudSyncAtMs(syncedAt)
-                    _uiState.update {
-                        it.copy(
-                            cloudBusy = false,
-                            lastCloudSyncAtMs = syncedAt,
-                            cloudMessage = "Zero-knowledge backup encrypted and uploaded."
-                        )
-                    }
-                },
-                onFailure = { err ->
-                    _uiState.update {
-                        it.copy(
-                            cloudBusy = false,
-                            cloudError = err.message ?: "Backup upload failed."
-                        )
-                    }
-                }
-            )
-        }
-    }
-
-    fun restoreFromCloud(passphrase: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(cloudBusy = true, cloudError = null, cloudMessage = null) }
-            val result = cloudSync.restoreEncryptedBackup(passphrase)
-            result.fold(
-                onSuccess = { payload ->
-                    sentinelSecret = payload.sentinelSecret
-                    wakeLockSecret = payload.wakeLockSecret
-                    vaultStore.saveBothSecrets(payload.sentinelSecret, payload.wakeLockSecret)
-                    vaultStore.setLastCloudSyncAtMs(payload.updatedAt)
-                    bleScanner.setWakeLockSecretBase32(wakeLockSecret)
-                    wakeLockRevealUntilMs = 0L
-
-                    _uiState.update {
-                        it.copy(
-                            cloudBusy = false,
-                            lastCloudSyncAtMs = payload.updatedAt,
-                            cloudMessage = "Vault decrypted and restored to local Keystore."
-                        )
-                    }
-                    recomputeDynamicState(forceAutoTimeCheck = false)
-                },
-                onFailure = { err ->
-                    _uiState.update {
-                        it.copy(
-                            cloudBusy = false,
-                            cloudError = err.message ?: "Cloud restore failed."
-                        )
-                    }
-                }
-            )
-        }
-    }
-
-    fun clearCloudFeedback() {
-        _uiState.update { it.copy(cloudMessage = null, cloudError = null) }
     }
 
     fun clearStatusMessage() {
