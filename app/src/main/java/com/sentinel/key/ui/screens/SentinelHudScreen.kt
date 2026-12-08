@@ -44,7 +44,6 @@ import com.sentinel.key.ui.BreakGlassStatus
 import com.sentinel.key.ui.SentinelUiState
 import com.sentinel.key.ui.VaultSlot
 import com.sentinel.key.ui.components.BleSignalIcon
-import com.sentinel.key.ui.components.CloudVaultIcon
 import com.sentinel.key.ui.components.HoldToRevealShutterButton
 import com.sentinel.key.ui.components.HudModuleChassis
 import com.sentinel.key.ui.components.HudStatusPill
@@ -147,7 +146,6 @@ fun BiometricLockScreen(
 fun SentinelHudScreen(
     uiState: SentinelUiState,
     onOpenDateTimeSettings: () -> Unit,
-    onOpenCloudVault: () -> Unit,
     onOpenSettings: () -> Unit,
     onRequestProvisionQr: (VaultSlot, Boolean) -> Unit,
     onRequestProvisionManual: (VaultSlot, Boolean) -> Unit,
@@ -177,11 +175,7 @@ fun SentinelHudScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            HudTopBar(
-                cloudEmail = uiState.cloudEmail,
-                onOpenCloudVault = onOpenCloudVault,
-                onOpenSettings = onOpenSettings
-            )
+            HudTopBar(onOpenSettings = onOpenSettings)
 
             // Anti-Time-Travel Crimson Lockout Banner
             if (!uiState.autoTimeEnabled) {
@@ -236,8 +230,6 @@ fun SentinelHudScreen(
 
 @Composable
 private fun HudTopBar(
-    cloudEmail: String?,
-    onOpenCloudVault: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     Row(
@@ -265,46 +257,21 @@ private fun HudTopBar(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TopBarIconButton(
-                borderColor = if (cloudEmail != null) SentinelPalette.Cyan else SentinelPalette.BorderSubtle,
-                onClick = onOpenCloudVault
-            ) {
-                CloudVaultIcon(
-                    tint = if (cloudEmail != null) SentinelPalette.Cyan else SentinelPalette.TextSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            TopBarIconButton(
-                borderColor = SentinelPalette.BorderSubtle,
-                onClick = onOpenSettings
-            ) {
-                SettingsGearIcon(
-                    tint = SentinelPalette.TextSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+        val shape = RoundedCornerShape(4.dp)
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(shape)
+                .background(SentinelPalette.Chassis)
+                .border(1.dp, SentinelPalette.BorderSubtle, shape)
+                .clickable(onClick = onOpenSettings),
+            contentAlignment = Alignment.Center
+        ) {
+            SettingsGearIcon(
+                tint = SentinelPalette.TextSecondary,
+                modifier = Modifier.size(18.dp)
+            )
         }
-    }
-}
-
-@Composable
-private fun TopBarIconButton(
-    borderColor: Color,
-    onClick: () -> Unit,
-    content: @Composable () -> Unit
-) {
-    val shape = RoundedCornerShape(4.dp)
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(shape)
-            .background(SentinelPalette.Chassis)
-            .border(1.dp, borderColor, shape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        content()
     }
 }
 
@@ -402,7 +369,6 @@ private fun SentinelDeskVaultCard(
     }
 
     HudModuleChassis(reticleColor = reticleColor) {
-        // Header Row
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -509,7 +475,6 @@ private fun SentinelDeskVaultCard(
             return@HudModuleChassis
         }
 
-        // Recessed Telemetry Code Well (Strictly View-Only — NO Copy Button)
         TelemetryCodeWell(
             showHazardStripes = !isUnlocked,
             accentColor = if (isUnlocked) SentinelPalette.Cyan else pillFg
@@ -566,7 +531,6 @@ private fun SentinelDeskVaultCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // LAN Telemetry Footer
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -660,7 +624,6 @@ private fun WakeLockMasterKeyCard(
     }
 
     HudModuleChassis(reticleColor = reticleColor) {
-        // Header Row
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -781,7 +744,6 @@ private fun WakeLockMasterKeyCard(
             return@HudModuleChassis
         }
 
-        // Active 24-Hour Break-Glass Countdown Strip (cancelable anytime)
         if (breakGlass is BreakGlassStatus.CountingDown) {
             Row(
                 modifier = Modifier
@@ -812,7 +774,6 @@ private fun WakeLockMasterKeyCard(
             Spacer(modifier = Modifier.height(10.dp))
         }
 
-        // Recessed Telemetry Code Well (Strictly View-Only — NO Copy Button)
         TelemetryCodeWell(
             showHazardStripes = !isCodeRevealed,
             accentColor = when {
@@ -913,7 +874,6 @@ private fun WakeLockMasterKeyCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Action Control Row: One-Tap Bluetooth Prompt OR 5-Second Hold-to-Reveal Shutter
         when {
             isCodeRevealed -> {
                 // Code is actively revealed; auto-lock countdown is shown inside the well.
@@ -964,7 +924,6 @@ private fun WakeLockMasterKeyCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // BLE Telemetry Footer
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
