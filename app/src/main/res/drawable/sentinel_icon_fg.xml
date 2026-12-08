@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Chamfered Obsidian Shield -->
+    <path
+        android:fillColor="#0B0F14"
+        android:pathData="M38,28 L70,28 L76,34 L76,58 L54,80 L32,58 L32,34 Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#2D3F52" />
+
+    <!-- Phosphor Cyan Keyhole Head -->
+    <path
+        android:fillColor="#00E5C3"
+        android:pathData="M48,47 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+
+    <!-- Phosphor Cyan Keyhole Stem -->
+    <path
+        android:fillColor="#00E5C3"
+        android:pathData="M51.5,51 L56.5,51 L58,64 L50,64 Z" />
+
+    <!-- Outer Corner Targeting Reticle -->
+    <path
+        android:pathData="M26,32 L26,24 L34,24 M74,24 L82,24 L82,32 M26,74 L26,82 L34,82 M74,82 L82,82 L82,74"
+        android:strokeWidth="1.6"
+        android:strokeColor="#00E5C3"
+        android:strokeLineCap="square" />
+</vector>
