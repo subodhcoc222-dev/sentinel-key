@@ -6,12 +6,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Automatically activates Firebase Google Services when app/google-services.json is present.
-// Allows clean offline / CI builds even before Firebase credentials are provisioned.
-if (file("google-services.json").exists()) {
-    apply(plugin = "com.google.gms.google-services")
-}
-
 android {
     namespace = "com.sentinel.key"
     compileSdk = 35
@@ -79,7 +73,6 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
 
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.kotlinx.coroutines.play.services)
 
     implementation(libs.okhttp)
     implementation(libs.androidx.biometric)
@@ -91,14 +84,6 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.barcode.scanning)
     implementation(libs.guava)
-
-    // Zero-Knowledge Cloud Backup (Firebase Auth + Firestore + Credential Manager)
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.auth)
-    implementation(libs.firebase.firestore)
-    implementation(libs.androidx.credentials)
-    implementation(libs.androidx.credentials.play-services-auth)
-    implementation(libs.googleid)
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.compose.ui.tooling)
